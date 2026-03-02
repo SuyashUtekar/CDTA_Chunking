@@ -1,0 +1,256 @@
+Stage 1
+
+a) Paragraph-level semantic segments.
+
+{
+  "document_id": "doc_001",
+  "segments": [
+    {
+      "segment_id": "doc_001_seg_001",
+      "text": "Financial institutions must retain customer records for six years...",
+      "token_count": 148,
+      "position": 1
+    },
+    {
+      "segment_id": "doc_001_seg_002",
+      "text": "The 2019 amendment extended retention requirements...",
+      "token_count": 162,
+      "position": 2
+    }
+  ]
+}
+
+
+b) store all segments globally
+
+{
+  "segments": [
+    {
+      "segment_id": "doc_001_seg_001",
+      "document_id": "doc_001",
+      "text": "...",
+      "token_count": 148
+    }
+  ]
+}
+
+
+
+Stage 2:
+
+a) Extract conceptual topics per segment (Appendix A.1) 
+
+{
+  "segment_id": "doc_001_seg_001",
+  "topics": [
+    {
+      "raw_topic_id": "raw_t_0001",
+      "name": "Financial Record Retention Requirements",
+      "description": "Obligations imposed on financial institutions regarding duration and scope of retaining customer financial records."
+    },
+    {
+      "raw_topic_id": "raw_t_0002",
+      "name": "Regulatory Compliance Obligations",
+      "description": "Mandatory adherence requirements imposed by regulatory authorities."
+    }
+  ]
+}
+
+
+b) Global raw topic pool:
+
+{
+  "raw_topics": [
+    {
+      "raw_topic_id": "raw_t_0001",
+      "segment_id": "doc_001_seg_001",
+      "name": "...",
+      "description": "..."
+    }
+  ]
+}
+
+
+
+Stage 3A:
+
+a) Merge semantically similar topics into canonical topics:
+
+{
+  "canonical_topics": [
+    {
+      "topic_id": "topic_001",
+      "name": "Financial Record Retention Requirements",
+      "description": "Legal and regulatory obligations governing the duration, scope, and conditions under which financial institutions must retain customer records.",
+      "merged_from_raw_topic_ids": [
+        "raw_t_0001",
+        "raw_t_0023",
+        "raw_t_0041"
+      ],
+      "embedding_vector_id": "emb_topic_001"
+    }
+  ]
+}
+
+
+b) If cluster rejected (no merge case):
+
+{
+  "no_merge_cluster": [
+    "raw_t_0101",
+    "raw_t_0102"
+  ]
+}
+
+
+
+Stage 3B:
+
+a) Binary relevance matrix (Topic × Segment)  ￼
+
+Option 1: Matrix format
+
+{
+  "relevance_matrix": [
+    {
+      "topic_id": "topic_001",
+      "relevant_segments": [
+        {
+          "segment_id": "doc_001_seg_001",
+          "relevance": true,
+          "confidence": 0.99
+        },
+        {
+          "segment_id": "doc_002_seg_003",
+          "relevance": true,
+          "confidence": 0.97
+        }
+      ]
+    }
+  ]
+}
+
+Option 2 (scalable key-value store):
+
+{
+  "topic_id": "topic_001",
+  "segment_id": "doc_002_seg_003",
+  "is_relevant": true
+}
+
+
+
+Stage 4:
+
+a) Aggregate relevant segments per topic :
+
+{
+  "topic_id": "topic_001",
+  "aggregated_segments": [
+    {
+      "segment_id": "doc_001_seg_001",
+      "document_id": "doc_001",
+      "text": "Financial institutions must retain customer records..."
+    },
+    {
+      "segment_id": "doc_002_seg_003",
+      "document_id": "doc_002",
+      "text": "The 2019 amendment extended retention requirements..."
+    }
+  ]
+}
+
+
+
+Stage 5:
+
+
+LLM-generated unified topic document
+
+{
+  "topic_id": "topic_001",
+  "synthesized_document": {
+    "title": "Financial Record Retention Requirements",
+    "text": "Financial institutions are required to retain customer records for a base period of six years under DIFC Law No. 1/2007. The 2019 amendment extended this requirement to eight years. For UAE nationals, federal guidance mandates a ten-year retention period. Retention obligations include electronic communications as clarified by DIFC Court ruling 2022-CFI-045.",
+    "source_segments": [
+      "doc_001_seg_001",
+      "doc_002_seg_003",
+      "doc_005_seg_002"
+    ],
+    "conflicts_noted": false,
+    "token_count": 482
+  }
+}
+
+
+If contradictions detected:
+
+{
+  "conflicts_noted": true,
+  "conflict_summary": "Segment doc_003_seg_004 states six-year retention, while doc_007_seg_001 states eight-year requirement post-amendment."
+}
+
+
+
+Stage 6:
+
+Prepare retrieval-ready chunks  ￼
+
+If under 1000 tokens:
+
+{
+  "chunk_id": "chunk_topic_001_01",
+  "topic_id": "topic_001",
+  "text": "Financial institutions are required to retain customer records...",
+  "embedding_model": "text-embedding-3-large",
+  "embedding_vector_id": "emb_chunk_001",
+  "metadata": {
+    "source_documents": ["doc_001", "doc_002"],
+    "source_segments": [
+      "doc_001_seg_001",
+      "doc_002_seg_003"
+    ],
+    "synthesis_confidence": 0.98
+  }
+}
+
+
+If split into multiple chunks:
+
+{
+  "topic_id": "topic_001",
+  "chunks": [
+    {
+      "chunk_id": "chunk_topic_001_01",
+      "text": "...",
+      "embedding_vector_id": "emb_chunk_001"
+    },
+    {
+      "chunk_id": "chunk_topic_001_02",
+      "text": "...",
+      "embedding_vector_id": "emb_chunk_002"
+    }
+  ]
+}
+
+
+
+Final Retrieval-Ready Record (What Goes into Vector DB)
+
+{
+  "chunk_id": "chunk_topic_001_01",
+  "embedding": [0.0213, -0.8891, ...],
+  "metadata": {
+    "topic_id": "topic_001",
+    "topic_name": "Financial Record Retention Requirements",
+    "source_documents": ["doc_001", "doc_002"],
+    "source_segments": [
+      "doc_001_seg_001",
+      "doc_002_seg_003"
+    ]
+  }
+}
+
+
+
+
